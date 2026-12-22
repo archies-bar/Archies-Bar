@@ -400,7 +400,7 @@
           <input type="checkbox" id="nd-rec">
           <label for="nd-rec">Bartender's Pick</label>
         </div>
-        <<div style="display:flex;gap:0.6rem">
+        <div style="display:flex;gap:0.6rem">
           <button class="btn-small" id="nd-submit-btn" onclick="addDrink()" style="flex:1;padding:0.85rem">+ Add Drink to Menu</button>
           <button class="btn-small danger" id="nd-cancel-btn" onclick="cancelEdit()" style="display:none;padding:0.85rem">Cancel</button>
         </div>
@@ -767,7 +767,9 @@ function renderStockSection(containerId,items){
   items.forEach(name=>{
     const oos=isOOS(name),row=document.createElement("div");
     row.className="stock-item"+(oos?" oos":"");
-    row.innerHTML=`<div class="stock-item-name">${esc(name)}</div><div class="stock-toggle-wrap"><span class="stock-status ${oos?"out":"in"}">${oos?"Out":"In Stock"}</span><label class="s-toggle"><input type="checkbox" ${oos?"checked":""} onchange="toggleStock('${esc(name)}',this.checked)"><div class="s-track"></div><div class="s-thumb"></div></label></div>`;
+    row.innerHTML=`<div class="stock-item-name">${esc(name)}</div><div class="stock-toggle-wrap"><span class="stock-status ${oos?"out":"in"}">${oos?"Out":"In Stock"}</span><label class="s-toggle"><input type="checkbox" ${oos?"checked":""}><div class="s-track"></div><div class="s-thumb"></div></label></div>`;
+    const cb=row.querySelector('input[type="checkbox"]');
+    cb.addEventListener("change",()=>toggleStock(name,cb.checked));
     el.appendChild(row);
   });
 }
@@ -776,11 +778,10 @@ function toggleStock(name,isNowOOS){
   if(fbReady&&stockRef){if(isNowOOS)stockRef.child(k).set(true);else stockRef.child(k).remove();}
   else{if(isNowOOS)outOfStock[k]=true;else delete outOfStock[k];rebuildMenu();renderStockPanel();}
 }
-
 // ═══════════════════════════════════
 // MENU EDITOR TAB
 // ═══════════════════════════════════
-function renderEditorTab(){
+renderEditorTab() {
   renderEditorList("editor-spirits-list", SPIRITS, removeSpirit);
   renderEditorList("editor-mixers-list",  MIXERS,  removeMixer);
   renderEditorList("editor-drinks-list",  MENU.map(d=>d.name), removeDrink);
@@ -792,10 +793,12 @@ function renderEditorList(containerId, items, removeFn){
   items.forEach(name=>{
     const row=document.createElement("div");
     row.className="editor-item";
-    row.innerHTML=`<div class="editor-item-name">${esc(name)}</div><button class="btn-small danger" onclick="(${removeFn.toString()})('${esc(name)}')">Remove</button>`;
+    row.innerHTML=`<div class="editor-item-name">${esc(name)}</div><button class="btn-small danger">Remove</button>`;
+    row.querySelector("button").addEventListener("click",()=>removeFn(name));
     el.appendChild(row);
   });
 }
+If you're still seeing a brace mismatch or syntax issue, past
 
 function addSpirit(){
   const inp=document.getElementById("new-spirit");
