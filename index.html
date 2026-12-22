@@ -781,10 +781,24 @@ function toggleStock(name,isNowOOS){
 // ═══════════════════════════════════
 // MENU EDITOR TAB
 // ═══════════════════════════════════
- function renderEditorTab() {
+function renderEditorTab(){
   renderEditorList("editor-spirits-list", SPIRITS, removeSpirit);
   renderEditorList("editor-mixers-list",  MIXERS,  removeMixer);
-  renderEditorList("editor-drinks-list",  MENU.map(d=>d.name), removeDrink);
+
+  const drinksEl=document.getElementById("editor-drinks-list");
+  drinksEl.innerHTML="";
+  if(!MENU.length){
+    drinksEl.innerHTML=`<div style="color:var(--cream-dim);font-style:italic;font-size:0.9rem;padding:0.4rem 0">None yet.</div>`;
+  } else {
+    MENU.forEach(d=>{
+      const row=document.createElement("div");
+      row.className="editor-item";
+      row.innerHTML=`<div><div class="editor-item-name">${esc(d.name)}</div><div class="editor-item-sub">${esc(d.spirit)}</div></div><div style="display:flex;gap:0.5rem;flex-shrink:0;align-items:center"><button type="button" class="btn-small edit-btn">Edit</button><button type="button" class="btn-small danger del-btn">Remove</button></div>`;
+      row.querySelector(".edit-btn").addEventListener("click",(ev)=>{ev.stopPropagation();startEditDrink(d.id);});
+      row.querySelector(".del-btn").addEventListener("click",(ev)=>{ev.stopPropagation();removeDrink(d.name);});
+      drinksEl.appendChild(row);
+    });
+  }
 }
 
 function renderEditorList(containerId, items, removeFn){
@@ -798,7 +812,6 @@ function renderEditorList(containerId, items, removeFn){
     el.appendChild(row);
   });
 }
-
 
 function addSpirit(){
   const inp=document.getElementById("new-spirit");
