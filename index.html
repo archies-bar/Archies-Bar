@@ -361,7 +361,7 @@
 
       <!-- Add Drink -->
       <div class="editor-section">
-        <div class="editor-section-title">Add New Drink</div>
+       <div class="editor-section-title" id="nd-form-title">Add New Drink</div>
         <div class="field">
           <label>Drink Name</label>
           <input type="text" id="nd-name" placeholder="e.g. Margarita">
@@ -400,7 +400,10 @@
           <input type="checkbox" id="nd-rec">
           <label for="nd-rec">Bartender's Pick</label>
         </div>
-        <button class="btn-small" onclick="addDrink()" style="width:100%;padding:0.85rem">+ Add Drink to Menu</button>
+        <<div style="display:flex;gap:0.6rem">
+          <button class="btn-small" id="nd-submit-btn" onclick="addDrink()" style="flex:1;padding:0.85rem">+ Add Drink to Menu</button>
+          <button class="btn-small danger" id="nd-cancel-btn" onclick="cancelEdit()" style="display:none;padding:0.85rem">Cancel</button>
+        </div>
       </div>
 
       <!-- Existing drinks with remove -->
@@ -824,23 +827,70 @@ function removeMixer(name){
   showToast(`${name} removed`);
 }
 
+let editingDrinkId = null;
+
+function startEditDrink(id){
+  const d = MENU.find(x => x.id === id);
+  if(!d) return;
+  editingDrinkId = id;
+
+  document.getElementById("nd-form-title").textContent = `Edit: ${d.name}`;
+  document.getElementById("nd-submit-btn").textContent = "Save Changes";
+  document.getElementById("nd-cancel-btn").style.display = "inline-block";
+
+  document.getElementById("nd-name").value = d.name || "";
+  document.getElementById("nd-spirit").value = d.spirit || "";
+  document.getElementById("nd-desc").value = d.desc || "";
+  document.getElementById("nd-mixers").value = (d.mixers || []).join(", ");
+  document.getElementById("nd-ingredients").value = (d.ingredients || []).join(", ");
+  document.getElementById("nd-canaf").checked = !!d.canAF;
+  document.getElementById("nd-rec").checked = !!d.rec;
+
+  const r = RECIPES[id];
+  if(r && Array.isArray(r.steps)){
+    document.getElementById("nd-recipe").value = r.steps
+      .map(s => (s.amt ? `${s.amt} | ${s.ing}` : s.ing))
+      .join("\n");
+    document.getElementById("nd-note").value = r.note || "";
+  } else {
+    document.getElementById("nd-recipe").value = "";
+    document.getElementById("nd-note").value = "";
+  }
+
+  document.getElementById("nd-form-title").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function cancelEdit(){
+  editingDrinkId = null;
+  document.getElementById("nd-form-title").textContent = "Add New Drink";
+  document.getElementById("nd-submit-btn").textContent = "+ Add Drink to Menu";
+  document.getElementById("nd-cancel-btn").style.display = "none";
+
+  ["nd-name","nd-spirit","nd-desc","nd-mixers","nd-ingredients","nd-recipe","nd-note"].forEach(fieldId=>{
+    document.getElementById(fieldId).value="";
+  });
+  document.getElementById("nd-canaf").checked=true;
+  document.getElementById("nd-rec").checked=false;
+}
+
 function addDrink(){
-  const name    = document.getElementById("nd-name").value.trim();
-  const spirit  = document.getElementById("nd-spirit").value.trim();
-  const desc    = document.getElementById("nd-desc").value.trim();
+  const name      = document.getElementById("nd-name").value.trim();
+  const spirit    = document.getElementById("nd-spirit").value.trim();
+  const desc      = document.getElementById("nd-desc").value.trim();
   const mixersRaw = document.getElementById("nd-mixers").value.trim();
   const ingsRaw   = document.getElementById("nd-ingredients").value.trim();
   const recipeRaw = document.getElementById("nd-recipe").value.trim();
-  const note    = document.getElementById("nd-note").value.trim();
-  const canAF   = document.getElementById("nd-canaf").checked;
-  const rec     = document.getElementById("nd-rec").checked;
+  const note      = document.getElementById("nd-note").value.trim();
+  const canAF     = document.getElementById("nd-canaf").checked;
+  const rec       = document.getElementById("nd-rec").checked;
 
   if(!name||!spirit){ showToast("Name and spirit required"); return; }
-  if(MENU.find(d=>d.name===name)){ showToast("Drink already exists"); return; }
 
-  const id = slug(name);
   const mixers = mixersRaw ? mixersRaw.split(",").map(s=>s.trim()).filter(Boolean) : [];
   const ingredients = ingsRaw ? ingsRaw.split(",").map(s=>s.trim()).filter(Boolean) : [];
+  const spirits = /\s+or\s+/i.test(spirit)
+    ? spirit.split(/\s+or\s+/i).map(s=>s.trim()).filter(Boolean)
+    : undefined;
 
   // Parse recipe steps: "1½ oz | Gin"
   const steps = recipeRaw ? recipeRaw.split("\n").map(line=>{
@@ -848,16 +898,32 @@ function addDrink(){
     return parts.length>=2 ? {amt:parts[0].trim(), ing:parts[1].trim()} : {amt:"", ing:line.trim()};
   }).filter(s=>s.ing) : [];
 
-  MENU.push({id,name,spirit,desc,mixers,canAF,rec,ingredients});
+  if(editingDrinkId){
+    const idx = MENU.findIndex(d=>d.id===editingDrinkId);
+    if(idx !== -1){
+      const updated = { ...MENU[idx], name, spirit, desc, mixers, canAF, rec, ingredients };
+      if(spirits) updated.spirits = spirits;
+      else delete updated.spirits;
+      MENU[idx] = updated;
+    }
+    if(steps.length) RECIPES[editingDrinkId]={steps,note:note||undefined};
+    else delete RECIPES[editingDrinkId];
+
+    saveLocal(); rebuildMenu(); renderEditorTab();
+    cancelEdit();
+    showToast(`${name} updated`);
+    return;
+  }
+
+  if(MENU.find(d=>d.name===name)){ showToast("Drink already exists"); return; }
+
+  const id = slug(name);
+  const newDrink = {id,name,spirit,desc,mixers,canAF,rec,ingredients};
+  if(spirits) newDrink.spirits = spirits;
+  MENU.push(newDrink);
   if(steps.length) RECIPES[id]={steps,note:note||undefined};
   saveLocal(); rebuildMenu(); renderEditorTab();
-
-  // Clear form
-  ["nd-name","nd-spirit","nd-desc","nd-mixers","nd-ingredients","nd-recipe","nd-note"].forEach(id=>{
-    document.getElementById(id).value="";
-  });
-  document.getElementById("nd-canaf").checked=true;
-  document.getElementById("nd-rec").checked=false;
+  cancelEdit();
   showToast(`${name} added to menu`);
 }
 
